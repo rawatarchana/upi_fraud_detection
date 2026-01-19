@@ -1,0 +1,122 @@
+#combing all model still get 93
+import pandas as pd
+from sklearn.model_selection import train_test_split
+from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score, roc_auc_score
+from sklearn.tree import DecisionTreeClassifier
+from sklearn.ensemble import RandomForestClassifier, GradientBoostingClassifier, StackingClassifier
+from xgboost import XGBClassifier
+from sklearn.linear_model import LogisticRegression  # Meta-learner for stacking
+
+# Define a function to evaluate a model and return a dictionary of metrics
+def evaluate_model(model, X_test, y_test):
+    # Calculate predictions
+    y_pred = model.predict(X_test)
+
+    # Compute metrics
+    accuracy = accuracy_score(y_test, y_pred)
+    precision = precision_score(y_test, y_pred)
+    recall = recall_score(y_test, y_pred)
+    f1 = f1_score(y_test, y_pred)
+    roc_auc = roc_auc_score(y_test, y_pred)
+
+    # Return metrics as a dictionary
+    return {
+        'Model': type(model).__name__,
+        'Accuracy': accuracy,
+        'Precision': precision,
+        'Recall': recall,
+        'F1 Score': f1,
+        'ROC AUC Score': roc_auc
+    }
+
+# Split the balanced data into training and testing sets with a test size of 20%
+X_train, X_test, y_train, y_test = train_test_split(X_res, y_res, test_size=0.2, random_state=42, stratify=y_res)
+
+# Define base models
+base_models = [
+    ('decision_tree', DecisionTreeClassifier(max_depth=50, min_samples_split=10)),
+    ('random_forest', RandomForestClassifier(max_depth=20, min_samples_split=5, n_estimators=50)),
+    ('gradient_boosting', GradientBoostingClassifier(learning_rate=0.1, max_depth=5, n_estimators=100)),
+    ('xgboost', XGBClassifier(learning_rate=0.1, max_depth=5, n_estimators=100))
+]
+
+# Define the stacking model with a logistic regression meta-learner
+stacking_model = StackingClassifier(estimators=base_models, final_estimator=LogisticRegression())
+
+# List to store evaluation results
+results = []
+
+# Train and evaluate the stacking model
+print("Stacking Model:")
+stacking_model.fit(X_train, y_train)
+metrics = evaluate_model(stacking_model, X_test, y_test)
+results.append(metrics)
+
+# Create a DataFrame from the results
+df_results = pd.DataFrame(results)
+
+# Display the DataFrame
+print(df_results)
+
+
+#confusion metrix
+from sklearn.metrics import confusion_matrix, ConfusionMatrixDisplay
+import matplotlib.pyplot as plt
+
+# After evaluating the model
+print("Stacking Model:")
+stacking_model.fit(X_train, y_train)
+metrics = evaluate_model(stacking_model, X_test, y_test)
+results.append(metrics)
+
+# Generate confusion matrix
+y_pred = stacking_model.predict(X_test)
+cm = confusion_matrix(y_test, y_pred)
+disp = ConfusionMatrixDisplay(confusion_matrix=cm)
+disp.plot(cmap=plt.cm.Blues)
+plt.title("Confusion Matrix - Stacking Model")
+plt.show()
+
+
+#stacking
+#combing random forest and XGBOOT
+
+import numpy as np
+import pandas as pd
+from sklearn.model_selection import train_test_split
+from sklearn.ensemble import RandomForestClassifier, StackingClassifier
+from xgboost import XGBClassifier
+from sklearn.metrics import accuracy_score
+
+# Load your dataset
+# df = pd.read_csv('your_dataset.csv')
+# X = df.drop('target', axis=1)
+# y = df['target']
+
+# For demonstration, let's create a synthetic dataset
+from sklearn.datasets import make_classification
+X, y = make_classification(n_samples=1000, n_features=20, n_classes=2, random_state=42)
+
+# Split the dataset into training and testing sets
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
+
+# Initialize the base models
+rf_model = RandomForestClassifier(n_estimators=100, random_state=42)
+xgb_model = XGBClassifier(use_label_encoder=False, eval_metric='logloss')
+
+# Create the stacking ensemble model
+stacking_model = StackingClassifier(
+    estimators=[('rf', rf_model), ('xgb', xgb_model)],
+    final_estimator=XGBClassifier(use_label_encoder=False, eval_metric='logloss')
+)
+
+# Fit the stacking model
+stacking_model.fit(X_train, y_train)
+
+# Make predictions
+y_pred = stacking_model.predict(X_test)
+
+# Evaluate the model
+accuracy = accuracy_score(y_test, y_pred)
+print(f'Accuracy of Stacking Model: {accuracy:.2f}')
+
